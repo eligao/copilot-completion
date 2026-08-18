@@ -15,34 +15,26 @@ export class OpenAICompletionAdapter implements ILLMAdapter {
 
         const url = `${request.baseUrl}/completions`;
 
-        // fimMode: 原生 FIM 端点（Inception/Mistral）只收最小公共子集——不带 temperature、
-        // presence/frequency_penalty（Inception FIM 不收）、thinking 参数
-        const bodyObj: Record<string, unknown> = request.fimMode
-            ? {
-                model: request.model,
-                prompt: request.prompt || '',
-                ...(request.suffix !== undefined ? { suffix: request.suffix } : {}),
-                max_tokens: request.max_tokens,
-                top_p: request.top_p,
-                n: request.n,
-                stream: true,   // sendStream() 始终强制流式，忽略 request.stream 的值
-                stop: request.stop,
-                ...(request.extraBody ?? {}),
+        // 公共字段先建，fimMode 分支只补差异
+        const bodyObj: Record<string, unknown> = {
+            model: request.model,
+            prompt: request.prompt || '',
+            max_tokens: request.max_tokens,
+            top_p: request.top_p,
+            n: request.n,
+            stream: true,   // sendStream() 始终强制流式，忽略 request.stream 的值
+            stop: request.stop,
+        };
+        if (request.fimMode) {
+            // 原生 FIM：最小公共子集，不带 temperature/presence/frequency（Inception FIM 不收）、thinking 参数
+            if (request.suffix !== undefined) {
+                bodyObj.suffix = request.suffix;
             }
-            : {
-                model: request.model,
-                prompt: request.prompt || '',
-                max_tokens: request.max_tokens,
-                temperature: request.temperature,
-                top_p: request.top_p,
-                n: request.n,
-                presence_penalty: request.presence_penalty,
-                frequency_penalty: request.frequency_penalty,
-                stream: true,   // sendStream() 始终强制流式，忽略 request.stream 的值
-                stop: request.stop,
-            };
-
-        if (!request.fimMode) {
+            Object.assign(bodyObj, request.extraBody ?? {});
+        } else {
+            bodyObj.temperature = request.temperature;
+            bodyObj.presence_penalty = request.presence_penalty;
+            bodyObj.frequency_penalty = request.frequency_penalty;
             applyThinkingParams(bodyObj, request.capabilities, request.family);
         }
 
