@@ -15,6 +15,8 @@ export const ConfigKeys = {
         presencePenalty: 'cc-completion.ghost.presencePenalty',
         frequencyPenalty: 'cc-completion.ghost.frequencyPenalty',
         stream: 'cc-completion.ghost.stream',
+        nativeFim: 'cc-completion.ghost.nativeFim',
+        extraBody: 'cc-completion.ghost.extraBody',
     },
     Nes: {
         enabled: 'cc-completion.nes.enabled',

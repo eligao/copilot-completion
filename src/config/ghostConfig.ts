@@ -28,6 +28,8 @@ export interface IGhostConfigProvider {
     get presencePenalty(): number;
     get frequencyPenalty(): number;
     get stream(): boolean;
+    get nativeFim(): boolean;
+    get extraBody(): Record<string, unknown>;
     onDidChangeEnabled(listener: () => void): vscode.Disposable;
 }
 
@@ -134,6 +136,14 @@ export class VSCodeGhostConfigProvider implements IGhostConfigProvider {
 
     get stream(): boolean {
         return this._cached<boolean>(ConfigKeys.Ghost.stream, true);
+    }
+
+    get nativeFim(): boolean {
+        return this._cached<boolean>(ConfigKeys.Ghost.nativeFim, false);
+    }
+
+    get extraBody(): Record<string, unknown> {
+        return this._cached<Record<string, unknown>>(ConfigKeys.Ghost.extraBody, {});
     }
 
     onDidChangeEnabled(listener: () => void): vscode.Disposable {

@@ -125,6 +125,16 @@
           "default": true,
           "description": "Enable SSE streaming for GHOST completions"
         },
+        "cc-completion.ghost.nativeFim": {
+          "type": "boolean",
+          "default": false,
+          "description": "Native FIM mode: send {prompt, suffix} to the endpoint (Inception/Mistral FIM). Off = prompt template mode (default)."
+        },
+        "cc-completion.ghost.extraBody": {
+          "type": "object",
+          "default": {},
+          "description": "Extra JSON body fields merged into native FIM requests (e.g. {\"presence_penalty\": 0} for Inception)."
+        },
         "cc-completion.nes.baseUrl": {
           "type": "string",
           "default": "",
