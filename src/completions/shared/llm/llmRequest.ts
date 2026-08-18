@@ -20,6 +20,12 @@ export interface LLMRequest {
     family?: string;
     messages?: ChatMessage[];
     prompt?: string;
+    /** Native FIM suffix (sent as `suffix` when fimMode is set). */
+    suffix?: string;
+    /** Native FIM mode: body uses the minimal common subset ({model, prompt, suffix, ...}) instead of the chat-style template body. */
+    fimMode?: boolean;
+    /** Extra JSON body fields merged into the request (native FIM mode only). */
+    extraBody?: Record<string, unknown>;
     max_tokens: number;
     temperature: number;
     n?: number;
