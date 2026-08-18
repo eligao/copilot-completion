@@ -27,7 +27,7 @@ function stubFetch(body: string | ReadableStream<Uint8Array>, status = 200, cont
     return calls;
 }
 
-// 测试宿主是共享进程：stub 不得泄漏到其他 suite
+// Test host is a shared process: the stub must not leak into other suites
 teardown(() => {
     globalThis.fetch = originalFetch;
 });
@@ -46,9 +46,10 @@ const baseRequest: LLMRequest = {
 };
 
 //
-// 以下 fixture 来自对真实 Inception FIM API 的一次捕获（POST /v1/fim/completions，
-// model=mercury-edit-2，stream=false / stream=true）。
-// 敏感/识别性字段（id、created）已脱敏为 inert 占位；choices/text/finish_reason 形状保持真实原样。
+// The following fixtures are captured from a real Inception FIM API call
+// (POST /v1/fim/completions, model=mercury-edit-2, stream=false / stream=true).
+// Sensitive/identifying fields (id, created) are redacted to inert placeholders;
+// the choices/text/finish_reason shapes are kept exactly as captured.
 //
 const realNonStreamFim = JSON.stringify({
     id: 'cmpl-redacted',
@@ -60,10 +61,13 @@ const realNonStreamFim = JSON.stringify({
     warning: null,
 });
 
-// 真实 SSE 流：text 为增量（delta），finish_reason null→stop，结尾 data: [DONE]。
-// 注意：服务端在流式响应里上报的内部 serving model 为 "mercury-coder"，
-// 尽管请求体 model 是 "mercury-edit-2"（Inception 后端行为，非笔误，按捕获原样保留）。
-// adapter 不读响应中的 model 字段，只消费 choices[0].text / finish_reason，故无影响。
+// Real SSE stream: text is incremental (delta), finish_reason goes null→stop,
+// terminated by data: [DONE].
+// Note: the server reports its internal serving model as "mercury-coder" in
+// streamed chunks even though the request body model is "mercury-edit-2"
+// (Inception backend behavior, not a typo — kept as captured). The adapter
+// ignores the response model field and only consumes choices[0].text /
+// finish_reason, so this has no impact.
 const realStreamFim = [
     'data: {"id": "cmpl-redacted", "object": "text_completion", "created": 0, "model": "mercury-coder", "choices": [{"index": 0, "text": " ", "finish_reason": null}]}',
     '',
@@ -96,7 +100,7 @@ suite('OpenAICompletionAdapter', () => {
                 extraBody: { presence_penalty: 0 },
             });
 
-            // 解析真实 Inception 响应形状：choices[0].text / finish_reason
+            // Parsing real Inception response shape: choices[0].text / finish_reason
             assert.strictEqual(response.text, '    x = add(x, 3)');
             assert.strictEqual(response.finishReason, 'stop');
             assert.strictEqual(calls.length, 1);
@@ -178,7 +182,7 @@ suite('OpenAICompletionAdapter', () => {
             assert.ok(!('temperature' in body), 'fimMode body must not contain temperature');
             assert.ok(!('presence_penalty' in body), 'fimMode body must not contain presence_penalty');
             assert.ok(!('frequency_penalty' in body), 'fimMode body must not contain frequency_penalty');
-            assert.deepStrictEqual(chunks, ['    x = add(x, 3)']); // 非 SSE 回退: yield 一次
+            assert.deepStrictEqual(chunks, ['    x = add(x, 3)']); // non-SSE fallback: yields once
             assert.strictEqual(finish.text, '    x = add(x, 3)');
         });
 
@@ -195,12 +199,12 @@ suite('OpenAICompletionAdapter', () => {
             }
             const finish = step.value;
 
-            // 增量 delta 逐个 yield；空 text 分片被跳过
+            // Incremental deltas yielded one by one; empty text chunks are skipped
             assert.deepStrictEqual(chunks, [' ', '  ', ' x = add', '(', 'x, 3)']);
-            // " " + "  " + " x = add" + "(" + "x, 3)" = "    x = add(x, 3)"（前导 4 空格）
+            // " " + "  " + " x = add" + "(" + "x, 3)" = "    x = add(x, 3)" (4 leading spaces)
             assert.strictEqual(finish.text, '    x = add(x, 3)');
             assert.strictEqual(finish.finishReason, 'stop');
-            // 真实流确保请求命中 /completions（fimMode 下 URL 由 baseUrl 推导）
+            // Real stream ensures the request hits /completions (URL derived from baseUrl in fimMode)
             assert.strictEqual(calls[0].url, 'https://api.inceptionlabs.ai/v1/fim/completions');
         });
     });

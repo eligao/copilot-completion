@@ -4,12 +4,13 @@ import { readSSEStream, splitChunk, SSEChunk } from './sseStream';
 import { ILogService } from '../log/logService';
 
 /**
- * 构建 /completions 的 body。公共字段一次建立；
- * fimMode：原生 FIM 最小子集 + suffix + extraBody 透传，不带 temperature /
- * presence/frequency_penalty（Inception FIM 不收）与 thinking 参数；
- * 否则补 template 模式参数 + thinking 参数。
- * sendStream 与 send 的唯一差异是 stream（undefined 键在 JSON.stringify 时被丢弃，
- * 与调用方显式省略等价）。
+ * Builds the /completions request body. Common fields are set once; the
+ * fimMode branch uses the native FIM minimal subset (+ suffix + extraBody
+ * passthrough) and omits temperature / presence_penalty / frequency_penalty
+ * (not accepted by Inception FIM) and thinking params; otherwise the
+ * template-mode params and thinking params are added.
+ * sendStream and send differ only in `stream` (an `undefined` `stream` key is
+ * dropped by JSON.stringify, equivalent to the caller omitting it).
  */
 function buildCompletionBody(request: LLMRequest, stream: boolean | undefined): Record<string, unknown> {
     const bodyObj: Record<string, unknown> = {
@@ -47,7 +48,7 @@ export class OpenAICompletionAdapter implements ILLMAdapter {
 
         const url = `${request.baseUrl}/completions`;
 
-        // 公共字段先建，fimMode 分支只补差异（见 buildCompletionBody）
+        // Common fields first; fimMode branch only adds the differences (see buildCompletionBody)
         const bodyObj = buildCompletionBody(request, true);
 
         const body = JSON.stringify(bodyObj);

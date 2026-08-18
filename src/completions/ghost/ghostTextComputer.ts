@@ -176,7 +176,7 @@ export class GhostTextComputer {
         this._log.debug(`[GHOST] diagnostics=${diagnostics.length} recentEdits=${this._recentEdits.recentEdits.length} [${Date.now() - t3}ms]`);
 
         // Step 6: Build prompt
-        // nativeFim: prefix 直接作 prompt（原生 FIM 端点收 {prompt, suffix}，不套模板）
+        // nativeFim: use prefix as the prompt directly (native FIM endpoint takes {prompt, suffix}, no template)
         const t4 = Date.now();
         let prompt = (this._config.nativeFim ? prefix : this._promptFactory.createPrompt({
             template: this._config.promptTemplate,
