@@ -60,7 +60,10 @@ const realNonStreamFim = JSON.stringify({
     warning: null,
 });
 
-// 真实 SSE 流：text 为增量（delta），finish_reason null→stop，结尾 data: [DONE]
+// 真实 SSE 流：text 为增量（delta），finish_reason null→stop，结尾 data: [DONE]。
+// 注意：服务端在流式响应里上报的内部 serving model 为 "mercury-coder"，
+// 尽管请求体 model 是 "mercury-edit-2"（Inception 后端行为，非笔误，按捕获原样保留）。
+// adapter 不读响应中的 model 字段，只消费 choices[0].text / finish_reason，故无影响。
 const realStreamFim = [
     'data: {"id": "cmpl-redacted", "object": "text_completion", "created": 0, "model": "mercury-coder", "choices": [{"index": 0, "text": " ", "finish_reason": null}]}',
     '',
