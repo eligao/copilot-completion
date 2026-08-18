@@ -3,6 +3,38 @@ import { LLMRequest, LLMResponse, LLMError, normalizeBody } from './llmRequest';
 import { readSSEStream, splitChunk, SSEChunk } from './sseStream';
 import { ILogService } from '../log/logService';
 
+/**
+ * 构建 /completions 的 body。公共字段一次建立；
+ * fimMode：原生 FIM 最小子集 + suffix + extraBody 透传，不带 temperature /
+ * presence/frequency_penalty（Inception FIM 不收）与 thinking 参数；
+ * 否则补 template 模式参数 + thinking 参数。
+ * sendStream 与 send 的唯一差异是 stream（undefined 键在 JSON.stringify 时被丢弃，
+ * 与调用方显式省略等价）。
+ */
+function buildCompletionBody(request: LLMRequest, stream: boolean | undefined): Record<string, unknown> {
+    const bodyObj: Record<string, unknown> = {
+        model: request.model,
+        prompt: request.prompt || '',
+        max_tokens: request.max_tokens,
+        top_p: request.top_p,
+        n: request.n,
+        stream,
+        stop: request.stop,
+    };
+    if (request.fimMode) {
+        if (request.suffix !== undefined) {
+            bodyObj.suffix = request.suffix;
+        }
+        Object.assign(bodyObj, request.extraBody ?? {});
+    } else {
+        bodyObj.temperature = request.temperature;
+        bodyObj.presence_penalty = request.presence_penalty;
+        bodyObj.frequency_penalty = request.frequency_penalty;
+        applyThinkingParams(bodyObj, request.capabilities, request.family);
+    }
+    return bodyObj;
+}
+
 export class OpenAICompletionAdapter implements ILLMAdapter {
     constructor(
         private readonly logService: ILogService,
@@ -15,28 +47,8 @@ export class OpenAICompletionAdapter implements ILLMAdapter {
 
         const url = `${request.baseUrl}/completions`;
 
-        // 公共字段先建，fimMode 分支只补差异
-        const bodyObj: Record<string, unknown> = {
-            model: request.model,
-            prompt: request.prompt || '',
-            max_tokens: request.max_tokens,
-            top_p: request.top_p,
-            n: request.n,
-            stream: true,   // sendStream() 始终强制流式，忽略 request.stream 的值
-            stop: request.stop,
-        };
-        if (request.fimMode) {
-            // 原生 FIM：最小公共子集，不带 temperature/presence/frequency（Inception FIM 不收）、thinking 参数
-            if (request.suffix !== undefined) {
-                bodyObj.suffix = request.suffix;
-            }
-            Object.assign(bodyObj, request.extraBody ?? {});
-        } else {
-            bodyObj.temperature = request.temperature;
-            bodyObj.presence_penalty = request.presence_penalty;
-            bodyObj.frequency_penalty = request.frequency_penalty;
-            applyThinkingParams(bodyObj, request.capabilities, request.family);
-        }
+        // 公共字段先建，fimMode 分支只补差异（见 buildCompletionBody）
+        const bodyObj = buildCompletionBody(request, true);
 
         const body = JSON.stringify(bodyObj);
 
@@ -112,36 +124,7 @@ export class OpenAICompletionAdapter implements ILLMAdapter {
 
         const url = `${request.baseUrl}/completions`;
 
-        // fimMode: 原生 FIM 端点（Inception/Mistral）只收最小公共子集——不带 temperature、
-        // presence/frequency_penalty（Inception FIM 不收）、thinking 参数
-        const bodyObj: Record<string, unknown> = request.fimMode
-            ? {
-                model: request.model,
-                prompt: request.prompt || '',
-                ...(request.suffix !== undefined ? { suffix: request.suffix } : {}),
-                max_tokens: request.max_tokens,
-                top_p: request.top_p,
-                n: request.n,
-                stream: request.stream,
-                stop: request.stop,
-                ...(request.extraBody ?? {}),
-            }
-            : {
-                model: request.model,
-                prompt: request.prompt || '',
-                max_tokens: request.max_tokens,
-                temperature: request.temperature,
-                top_p: request.top_p,
-                n: request.n,
-                presence_penalty: request.presence_penalty,
-                frequency_penalty: request.frequency_penalty,
-                stream: request.stream,
-                stop: request.stop
-            };
-
-        if (!request.fimMode) {
-            applyThinkingParams(bodyObj, request.capabilities, request.family);
-        }
+        const bodyObj = buildCompletionBody(request, request.stream);
 
         const body = JSON.stringify(bodyObj);
 
