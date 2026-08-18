@@ -176,15 +176,16 @@ export class GhostTextComputer {
         this._log.debug(`[GHOST] diagnostics=${diagnostics.length} recentEdits=${this._recentEdits.recentEdits.length} [${Date.now() - t3}ms]`);
 
         // Step 6: Build prompt
+        // nativeFim: use prefix as the prompt directly (native FIM endpoint takes {prompt, suffix}, no template)
         const t4 = Date.now();
-        let prompt = this._promptFactory.createPrompt({
+        let prompt = (this._config.nativeFim ? prefix : this._promptFactory.createPrompt({
             template: this._config.promptTemplate,
             prefix,
             suffix,
             languageId: document.languageId,
             diagnostics,
             recentEdits: this._recentEdits.recentEdits,
-        });
+        }));
         prompt = prompt.replace(/\r\n/g, '\n');
         this._log.debug(`[GHOST] prompt=${prompt.length}ch model=${this._config.model} [${Date.now() - t4}ms]`);
         this._log.debug('\n' + prompt);
@@ -263,6 +264,9 @@ export class GhostTextComputer {
                     apiKey: this._config.apiKey,
                     model: this._config.model,
                     prompt,
+                    suffix: this._config.nativeFim ? suffix : undefined,
+                    fimMode: this._config.nativeFim,
+                    extraBody: this._config.extraBody,
                     max_tokens: effectiveTokens,
                     temperature: 0,
                     stop: (requestMultiline ? ['\n\n',"\n```"] : ['\n']).concat(this._config.stops),

@@ -119,6 +119,39 @@ The official built-in default configuration is as follows:
 | `ghost.presencePenalty` | `number` | `1` | Presence penalty (-2 to 2) |
 | `ghost.frequencyPenalty` | `number` | `0.2` | Frequency penalty (-2 to 2) |
 | `ghost.stream` | `boolean` | `true` | Enable SSE streaming |
+| `ghost.nativeFim` | `boolean` | `false` | Send `{prompt, suffix}` natively to the endpoint (Inception/Mistral FIM) instead of using the prompt template |
+| `ghost.extraBody` | `object` | `{}` | Extra JSON body fields merged into native FIM requests |
+
+### Native FIM (Inception / Mistral)
+
+Set `ghost.nativeFim` to `true` to use a native FIM endpoint directly. The prompt template is skipped: the text before the cursor is sent as `prompt` and the text after as `suffix`.
+
+Inception Labs (FIM API):
+
+```json
+{
+  "cc-completion.ghost.baseUrl": "https://api.inceptionlabs.ai/v1/fim",
+  "cc-completion.ghost.apiKey": "<your key>",
+  "cc-completion.ghost.model": "mercury-edit-2",
+  "cc-completion.ghost.nativeFim": true,
+  "cc-completion.ghost.extraBody": { "presence_penalty": 0 }
+}
+```
+
+`presence_penalty` is optional — Inception's FIM default (1.5) is aggressive; `0` is a conservative start.
+
+Mistral (Codestral FIM):
+
+```json
+{
+  "cc-completion.ghost.baseUrl": "https://api.mistral.ai/v1/fim",
+  "cc-completion.ghost.apiKey": "<your key>",
+  "cc-completion.ghost.model": "codestral-latest",
+  "cc-completion.ghost.nativeFim": true
+}
+```
+
+Mistral's FIM endpoint rejects `presence_penalty` — do not add it to `extraBody` for Mistral.
 
 ### NES Settings
 
